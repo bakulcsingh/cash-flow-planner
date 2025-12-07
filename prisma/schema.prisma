@@ -1,0 +1,117 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Household {
+  id                  String               @id @default(uuid())
+  name                String
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  users               User[]
+  accounts            Account[]
+  billDefinitions     BillDefinition[]
+  paycheckDefinitions PaycheckDefinition[]
+  windowSnapshot      WindowSnapshot?
+}
+
+model User {
+  id          String    @id @default(uuid())
+  firstName   String
+  lastName    String
+  email       String    @unique
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+}
+
+model Account {
+  id                  String               @id @default(uuid())
+  name                String
+  type                AccountType
+  householdId         String
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  household           Household            @relation(fields: [householdId], references: [id])
+  billDefinitions     BillDefinition[]
+  paycheckDefinitions PaycheckDefinition[]
+}
+
+enum AccountType {
+  CHECKING
+  SAVINGS
+  INVESTMENT
+  OTHER
+}
+
+model BillDefinition {
+  id              String           @id @default(uuid())
+  name            String
+  amount          Decimal
+  rrule           String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  householdId     String
+  household       Household        @relation(fields: [householdId], references: [id])
+  accountId       String
+  account         Account          @relation(fields: [accountId], references: [id])
+  notes           String?
+  billOccurrences BillOccurrence[]
+}
+
+model BillOccurrence {
+  id               String         @id @default(uuid())
+  occurrenceDate   DateTime
+  amount           Decimal
+  billDefinitionId String
+  billDefinition   BillDefinition @relation(fields: [billDefinitionId], references: [id])
+  createdAt        DateTime       @default(now())
+
+  @@unique([billDefinitionId, occurrenceDate])
+}
+
+model PaycheckDefinition {
+  id                  String               @id @default(uuid())
+  name                String
+  amount              Decimal
+  accountId           String
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  rrule               String
+  householdId         String
+  account             Account              @relation(fields: [accountId], references: [id])
+  household           Household            @relation(fields: [householdId], references: [id])
+  paycheckOccurrences PaycheckOccurrence[]
+}
+
+model PaycheckOccurrence {
+  id                   String             @id @default(uuid())
+  occurrenceDate       DateTime
+  amount               Decimal
+  paycheckDefinitionId String
+  paycheck             PaycheckDefinition @relation(fields: [paycheckDefinitionId], references: [id])
+  createdAt            DateTime
+
+  @@unique([paycheckDefinitionId, occurrenceDate])
+}
+
+model WindowSnapshot {
+  id          String    @id @default(uuid())
+  windowStart DateTime
+  windowEnd   DateTime
+  householdId String    @unique
+  household   Household @relation(fields: [householdId], references: [id])
+  createdAt   DateTime  @default(now())
+}
